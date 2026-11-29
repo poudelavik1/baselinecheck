@@ -272,3 +272,59 @@ PACK=2 bash slurm/ablation.sh screen
 `report` writes `tables/ablation_deepcrack_{report.txt,optimizer,augmentation,final}.*`,
 `figures/ablation_deepcrack_{optimizers,augmentation}.{png,pdf}` and the winning config to
 `$RUNS_ROOT/ablation_deepcrack/FINAL.yaml` (its differences from the benchmark are listed in the report).
+
+## 16. Dataset v3 (cracked + uncracked tiles) and MixerCSeg: the final baseline benchmark
+
+**Split (laptop).** `DATASETS/asawhole` has `Crack/{images,masks}` (24,550) and `Noncrack/{images,masks}`
+(4,113, all from the own surveys). `scripts/split_dataset.py` splits it 80/10/10 *by group*: tiles of one
+photo, or of one 8 x 8-tile block of a survey face, always land in the same split (the old random per-tile
+split put neighbouring tiles of one photo in train and test), and inside every dataset the crack and
+crack-free tiles are both dealt 80/10/10. `--dry-run` prints the table without writing.
+
+```powershell
+python scripts/split_dataset.py --source "E:\STRUCTURAL ENGINEERING\thesis\crackdetection\DATASETS\asawhole" --output "E:\STRUCTURAL ENGINEERING\thesis\crackdetection\DATASETS\split_v3"
+```
+
+Zip `split_v3` and upload it (`scp -P 44065 split_v3.zip se-st126157@asl.ait.ac.th:~/`), then on the server:
+
+```bash
+mkdir -p ~/dataset_v3 && unzip -q ~/split_v3.zip -d ~/dataset_v3 && ls ~/dataset_v3/split_v3
+cd ~/baselinecheck && git pull
+sed -i -e 's|^export DATA_ROOT=.*|export DATA_ROOT="$HOME/dataset_v3/split_v3"|' \
+       -e 's|^export RUNS_ROOT=.*|export RUNS_ROOT="$HOME/crack_benchmark_runs_v3"|' slurm/env.sh
+grep -q MIXERCSEG_ENV_DIR slurm/env.sh || echo 'export MIXERCSEG_ENV_DIR="$HOME/.conda/envs/mixercseg"' >> slurm/env.sh
+grep -E 'DATA_ROOT|RUNS_ROOT|MIXERCSEG' slurm/env.sh
+```
+
+The evaluation now also reports, for splits with crack-free tiles, `clean_false_alarm_rate` (share of
+crack-free tiles with > 0.1 % predicted crack pixels) and `cracked_iou` (IoU over the cracked tiles only).
+
+**MixerCSeg** (CVPR 2026, own env: VMamba's selective-scan kernel is compiled for the GPU):
+
+```bash
+bash scripts/install_mixercseg.sh                                   # login node: env + official code
+srun -p ASL-gpu --gres=gpu:1 --cpus-per-task=8 --mem=24G --time=01:00:00 bash scripts/install_mixercseg.sh kernel
+srun -p ASL-gpu --gres=gpu:1 --cpus-per-task=4 --mem=24G --time=00:20:00 \
+     $HOME/.conda/envs/mixercseg/bin/python scripts/test_mixercseg.py     # must end with PASS
+sbatch slurm/mixercseg.sbatch                                        # seeds 0 1 2, trains + evaluates val
+```
+
+The official encoder only runs on 512 px inputs, so the wrapper (`models/mixercseg.py`) upsamples the
+256 px crops 2x, as the official recipe does for 256 px datasets; the rest is the shared protocol.
+
+**All other models** (v2 protocol, 3 seeds), then the report:
+
+```bash
+EVAL=1 bash slurm/submit.sh --tiers core tier1 tier2
+python scripts/progress.py
+```
+
+**Ablation of the winner.** The ablation driver works for any model: copy the DeepCrack plan, change
+its first two keys, and run the same stages (section 15) with `PLAN=`:
+
+```bash
+cp configs/ablation/deepcrack.yaml configs/ablation/<model>.yaml
+sed -i -e 's|^config: .*|config: <model>.yaml|' -e 's|^protocol: .*|protocol: ablation_<model>|' configs/ablation/<model>.yaml
+PLAN=configs/ablation/<model>.yaml bash slurm/ablation.sh check
+PLAN=configs/ablation/<model>.yaml bash slurm/ablation.sh screen
+```

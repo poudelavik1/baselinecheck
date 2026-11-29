@@ -162,4 +162,27 @@ def pooled_metrics(records: list[dict[str, Any]], tolerances: list[int]) -> dict
         result[f"tol_precision_{tolerance}"] = tolerant["precision"]
         result[f"tol_recall_{tolerance}"] = tolerant["recall"]
     result["cldice"] = cldice_score({key: total(key) for key in ("skel_pred_in_gt", "skel_pred", "skel_gt_in_pred", "skel_gt")})
+    result.update(clean_tile_metrics(records))
     return result
+
+
+FALSE_ALARM_AREA = 0.001   # a crack-free tile is a false alarm when > 0.1 % of it is predicted crack (65 px at 256 px)
+
+
+def clean_tile_metrics(records: list[dict[str, Any]]) -> dict[str, float]:
+    """Crack-free tiles (no crack pixel in the label), e.g. the uncracked images of the dataset.
+
+    Pooled IoU/F1 count their false positives only as pixels; these say how often the model
+    "sees" a crack on a clean surface. NaN when the split has no crack-free tile.
+    """
+    clean = [r for r in records if r["tp"] + r["fn"] == 0]
+    cracked = [r for r in records if r["tp"] + r["fn"] > 0]
+    alarms = [r["fp"] > FALSE_ALARM_AREA * r["height"] * r["width"] for r in clean]
+    return {
+        "clean_tiles": float(len(clean)),
+        "clean_false_alarm_rate": float(np.mean(alarms)) if clean else float("nan"),
+        "clean_fp_pixel_rate": safe_divide(sum(r["fp"] for r in clean), sum(r["height"] * r["width"] for r in clean),
+                                           float("nan")),
+        "cracked_iou": scores(sum(r["tp"] for r in cracked), sum(r["fp"] for r in cracked),
+                              sum(r["fn"] for r in cracked))["iou"] if cracked else float("nan"),
+    }

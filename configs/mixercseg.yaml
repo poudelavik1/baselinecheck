@@ -1,0 +1,3 @@
+# MixerCSeg (CVPR 2026) | family: Mamba | tier2 | own env (slurm/mixercseg.sbatch)
+# Everything not set here comes from base.yaml (the shared benchmark protocol).
+model: mixercseg

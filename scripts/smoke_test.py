@@ -44,7 +44,7 @@ def main() -> int:
     parser.add_argument("--runs-root", default=str(REPO_ROOT / "runs" / "_smoke"))
     parser.add_argument("--models", nargs="*", default=None)
     parser.add_argument("--tiers", nargs="*", default=None)
-    parser.add_argument("--env", default="main", help="Models of this environment (main | scsegamba)")
+    parser.add_argument("--env", default="main", help="Models of this environment (main | scsegamba | mixercseg)")
     parser.add_argument("--seeds", nargs="*", type=int, default=[0, 1])
     parser.add_argument("--pretrained", action="store_true", help="Load pretrained weights (tests the weight cache)")
     parser.add_argument("--keep", action="store_true", help="Do not delete previous smoke results first")

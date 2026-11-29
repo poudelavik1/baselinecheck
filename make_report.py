@@ -70,6 +70,10 @@ def formatted_summary(summary: pd.DataFrame) -> pd.DataFrame:
             "AP": pm(row["ap"], row["ap_std"]), "clDice": pm(row["cldice"], row["cldice_std"]),
             "Tol-F1@2px": pm(row["tol_f1_2"], row["tol_f1_2_std"]),
         })
+        if not pd.isna(row.get("clean_false_alarm_rate", np.nan)):   # split with crack-free tiles
+            rows[-1]["False alarm on clean tiles (%)"] = pm(100 * row["clean_false_alarm_rate"],
+                                                             100 * row["clean_false_alarm_rate_std"], 1)
+            rows[-1]["IoU (cracked tiles)"] = pm(row["cracked_iou"], row["cracked_iou_std"])
     return pd.DataFrame(rows)
 
 

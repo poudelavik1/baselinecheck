@@ -33,7 +33,7 @@ class ModelSpec:
     tier: str
     builder: Callable[..., Any] | None   # builder(pretrained: bool, config: dict) -> nn.Module
     label: str                           # name used in figures and tables
-    env: str = "main"                    # conda env the model needs: main | scsegamba | nnunet
+    env: str = "main"                    # conda env the model needs: main | scsegamba | mixercseg | nnunet
     external: bool = False               # trained by its own pipeline (nnU-Net), not by train.py
 
 
@@ -150,6 +150,12 @@ def scsegamba(pretrained: bool, config: dict[str, Any]):
     return normalized(build_scsegamba(), HALF, HALF)
 
 
+def mixercseg(pretrained: bool, config: dict[str, Any]):
+    from .mixercseg import build_mixercseg
+
+    return normalized(build_mixercseg(), HALF, HALF)
+
+
 # --------------------------------------------------------------------------- #
 # The benchmark. One line per model: name, family, tier, builder.
 # --------------------------------------------------------------------------- #
@@ -173,4 +179,5 @@ register("deepcrack", "crack-specific", "tier1", deepcrack, "DeepCrack")
 # Tier 2 (each isolated; a failure never blocks the others)
 register("crackformer", "crack-specific", "tier2", crackformer, "CrackFormer-II")
 register("scsegamba", "Mamba", "tier2", scsegamba, "SCSegamba", env="scsegamba")
+register("mixercseg", "Mamba", "tier2", mixercseg, "MixerCSeg", env="mixercseg")
 register("nnunet", "auto-configured", "tier2", None, "nnU-Net v2 (2D)", env="nnunet", external=True)

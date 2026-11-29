@@ -31,7 +31,7 @@ def main() -> None:
     parser.add_argument("--models", nargs="*", default=None)
     parser.add_argument("--tiers", nargs="*", default=None, choices=TIERS)
     parser.add_argument("--families", nargs="*", default=None, choices=FAMILIES)
-    parser.add_argument("--env", default="main", help="main | scsegamba (models needing another env are left out)")
+    parser.add_argument("--env", default="main", help="main | scsegamba | mixercseg (models needing another env are left out)")
     parser.add_argument("--seeds", nargs="*", type=int, default=[0, 1, 2])
     parser.add_argument("--protocol", default="benchmark", choices=("benchmark", "original"))
     parser.add_argument("--missing", action="store_true", help="Leave out runs that already have FINISHED")
