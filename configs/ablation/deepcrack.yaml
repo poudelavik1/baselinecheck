@@ -1,4 +1,6 @@
 # Ablation of DeepCrack: data augmentation and optimizer. Read by scripts/ablation.py.
+# Run 1: 13 Nov split (Nov 16-21, winner RAdam lr 1e-4). Run 2: dataset v3 (cracked + uncracked tiles,
+# grouped split), the same plan unchanged incl. the grid extension and final_controls, in a new RUNS_ROOT.
 #
 # Stage 1 "screen"  Every variant changes ONE thing of the benchmark protocol (configs/base.yaml +
 #                   configs/deepcrack.yaml) and is trained with seed 0; the reference with seeds 0 1 2,
@@ -22,7 +24,8 @@ final_controls:                    # stage-1 variants that also get the extra se
                                    # is the gain RAdam's, or the lower lr's? Eligible to win like any candidate.
 margin: 0.003                      # min. val IoU gain over the reference mean to count a change as positive
                                    # (raised to the reference seed std when that is larger)
-hours_per_run: 1.3                 # for the time estimate only (stage 1: 80 epochs x 54 s + val evaluation, A6000)
+hours_per_run: 1.5                 # for the time estimate only. 13 Nov split: 1.3 h (80 epochs x 54 s + val, A6000);
+                                   # dataset v3 has 23k train tiles vs 19.6k -> ~1.5 h (estimate)
 
 reference:
   change: "Benchmark protocol: AdamW lr 3e-4, benchmark augmentation"

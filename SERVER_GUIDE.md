@@ -327,6 +327,21 @@ EVAL=1 bash slurm/submit.sh --tiers core tier1 tier2
 python scripts/progress.py
 ```
 
+**DeepCrack ablation again, on dataset v3.** Same plan (`configs/ablation/deepcrack.yaml`, unchanged),
+same stages as section 15; with `RUNS_ROOT=~/crack_benchmark_runs_v3` it starts from zero (the 13 Nov
+runs stay in `~/crack_benchmark_runs/ablation_deepcrack`). Stage 1 is 56 runs, ~84 GPU-hours; with 4
+free GPUs on skynet ~21 h:
+
+```bash
+cd ~/baselinecheck && git pull && grep -E 'DATA_ROOT|RUNS_ROOT' slurm/env.sh    # must show dataset_v3 and _v3
+bash slurm/ablation.sh check
+GPUS=4 bash slurm/ablation.sh screen          # or without GPUS=4: one run at a time (~3.5 days)
+bash slurm/ablation.sh report                 # any time; it prints the next command (combine, final, test)
+```
+
+The benchmark (`submit.sh`) and the ablation share the one-job-at-a-time queue: whichever is submitted
+first runs first.
+
 **Ablation of the winner.** The ablation driver works for any model: copy the DeepCrack plan, change
 its first two keys, and run the same stages (section 15) with `PLAN=`:
 

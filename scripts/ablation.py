@@ -199,13 +199,20 @@ def read_runs(plan: Plan):
                        threshold=result.get("threshold"), source="val")
         else:
             row.update(iou=finished.get("best_val_iou"), source="train@0.5")
+        if (run / "dataset.json").exists():
+            row["dataset"] = json.loads((run / "dataset.json").read_text(encoding="utf-8"))["fingerprint"]
         history = run / "history.csv"
         if history.exists():
             row["minutes"] = round(float(pd.read_csv(history)["seconds"].sum()) / 60, 1)
         rows.append(row)
     columns = ["variant", "seed", "iou", "f1", "precision", "recall", "tol_f1_2", "cldice", "ap", "threshold",
-               "best_epoch", "epochs_run", "minutes", "source"]
-    return pd.DataFrame(rows, columns=columns)
+               "best_epoch", "epochs_run", "minutes", "source", "dataset"]
+    frame = pd.DataFrame(rows, columns=columns)
+    splits = sorted(frame["dataset"].dropna().unique())
+    if len(splits) > 1:   # stages compare runs with each other: all must come from one split
+        raise SystemExit(f"{plan.root} holds runs of {len(splits)} dataset splits ({', '.join(splits)}); "
+                         "use one RUNS_ROOT per split.")
+    return frame
 
 
 def value(runs, name: str, seed: int) -> float:
