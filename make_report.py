@@ -27,6 +27,7 @@ import pandas as pd
 import config as cfg
 import plots
 import results as res
+import selection
 
 ALPHA = 0.05
 PREVIOUS_LABEL = "previous run, not same protocol"
@@ -35,7 +36,8 @@ PREVIOUS_LABEL = "previous run, not same protocol"
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--runs-root", default=None)
-    parser.add_argument("--data-root", default=None, help="Only for --qualitative")
+    parser.add_argument("--data-root", default=None,
+                        help="Default $DATA_ROOT: split_manifest.csv (per-dataset tables) and --qualitative")
     parser.add_argument("--qualitative", action="store_true", help="Render figure 8 (dataset + checkpoints)")
     parser.add_argument("--qualitative-split", default="val", choices=("val", "test"))
     parser.add_argument("--top-k", type=int, default=4, help="Models shown in figure 8")
@@ -308,6 +310,9 @@ def main() -> int:
     res.seed_table(results, "val").to_csv(tables / "benchmark_val_per_seed.csv", index=False)
     per_tile = res.per_tile_iou(results, "val")
     report += rank_and_recommend(val_summary, per_tile, tables)
+    data_root = args.data_root or os.environ.get("DATA_ROOT")
+    report += selection.write_selection(results, val_summary, "val", Path(data_root) if data_root else None, tables,
+                                        write_table)
 
     groups = sorted({g for r in results.runs if "val" in r.metrics for g in r.metrics["val"]["per_group"]})
     if groups:
@@ -324,6 +329,9 @@ def main() -> int:
                     "Benchmark on the test set, at the threshold chosen on validation (mean ± std over seeds).")
         test_summary.to_csv(tables / "benchmark_test_raw.csv", index=False)
         report.append("\nTEST RESULTS written to tables/benchmark_test.* (reporting only; not used for selection)")
+        report.append(formatted_summary(test_summary).to_string(index=False))
+        report += selection.write_selection(results, test_summary, "test", Path(data_root) if data_root else None,
+                                            tables, write_table)
 
     # Original recipes and earlier runs: a separate table, never mixed into the ranking above.
     original = res.load_results(runs, "original")
