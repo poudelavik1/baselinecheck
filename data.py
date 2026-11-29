@@ -53,6 +53,26 @@ def split_dir(root: Path, split: str) -> Path:
     raise FileNotFoundError(f"No {split} folder under {root}")
 
 
+def dataset_fingerprint(root: Path) -> dict[str, Any]:
+    """Which split a run used: tile counts and an md5 of the sorted tile names of train/val/test.
+
+    Two runs share a fingerprint only if they saw exactly the same tiles in the same splits, so
+    results of different splits (or a re-split) are never compared by mistake.
+    """
+    import hashlib
+
+    digest, counts = hashlib.md5(), {}
+    for split in ("train", "val", "test"):
+        try:
+            names = sorted(normalized_stem(p) for p in (split_dir(root, split) / "images").iterdir()
+                           if p.suffix.lower() in IMAGE_EXTENSIONS)
+        except FileNotFoundError:
+            names = []
+        counts[split] = len(names)
+        digest.update(f"{split}:{chr(10).join(names)};".encode())
+    return {"fingerprint": digest.hexdigest()[:12], "tiles": counts, "root": str(root)}
+
+
 def collect_pairs(root: Path, split: str, exclude_regex: list[str] | None = None) -> list[tuple[str, Path, Path]]:
     """Sorted (name, image path, mask path) of one split, paired by normalized stem."""
     folder = split_dir(root, split)

@@ -28,6 +28,7 @@ class Run:
     metrics: dict[str, dict[str, Any]] = field(default_factory=dict)      # split -> metrics json
     curves: dict[str, pd.DataFrame] = field(default_factory=dict)         # split -> threshold curves
     per_tile: dict[str, pd.DataFrame] = field(default_factory=dict)       # split -> per-tile rows
+    dataset: str = ""                                                     # split fingerprint (dataset.json)
 
 
 @dataclass
@@ -75,9 +76,27 @@ def load_results(runs_root: Path, protocol: str = "benchmark") -> Results:
                     csv_path = run_dir / "eval" / f"{split}_{suffix}.csv"
                     if csv_path.exists():
                         store[split] = pd.read_csv(csv_path)
+            if (run_dir / "dataset.json").exists():
+                run.dataset = json.loads((run_dir / "dataset.json").read_text(encoding="utf-8"))["fingerprint"]
             if run.history is not None or run.metrics:
                 runs.append(run)
+    check_same_dataset(runs)
     return Results(protocol, runs, efficiency)
+
+
+def check_same_dataset(runs: list[Run]) -> None:
+    """Every compared run must come from the same split; stop with the odd ones listed if not."""
+    by_split: dict[str, list[str]] = {}
+    for run in runs:
+        by_split.setdefault(run.dataset or "unrecorded", []).append(f"{run.model}/seed_{run.seed}")
+    recorded = [key for key in by_split if key != "unrecorded"]
+    if len(recorded) > 1:
+        lines = [f"  {key}: {len(names)} runs, e.g. {', '.join(names[:4])}" for key, names in by_split.items()]
+        raise SystemExit("Runs of different dataset splits in one RUNS_ROOT (compare only runs of one split):\n"
+                         + "\n".join(lines))
+    if recorded and "unrecorded" in by_split:
+        print(f"WARNING: {len(by_split['unrecorded'])} runs have no dataset.json (trained before it was recorded), "
+              f"e.g. {by_split['unrecorded'][:3]}")
 
 
 def flat_metrics(metrics_json: dict[str, Any]) -> dict[str, float]:

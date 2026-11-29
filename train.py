@@ -256,6 +256,15 @@ def main() -> int:
     else:
         for stale in (history_path, best_path, last_path, finished):
             stale.unlink(missing_ok=True)
+    dataset = data.dataset_fingerprint(root)
+    recorded = out / "dataset.json"
+    if recorded.exists() and last_path.exists() and not args.force:
+        before = json.loads(recorded.read_text(encoding="utf-8"))
+        if before["fingerprint"] != dataset["fingerprint"]:
+            raise SystemExit(f"{out} was trained on another split ({before['root']}, {before['fingerprint']}); "
+                             f"DATA_ROOT is now {root} ({dataset['fingerprint']}). Use a new RUNS_ROOT or --force.")
+    recorded.write_text(json.dumps(dataset, indent=2), encoding="utf-8")
+    print(f"      split {dataset['fingerprint']} {dataset['tiles']}", flush=True)
     cfg.save_config(config, out / "config.yaml")
 
     loader = data.train_loader(root, config, args.seed, workers, batch_size)

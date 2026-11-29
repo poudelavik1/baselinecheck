@@ -299,6 +299,14 @@ grep -E 'DATA_ROOT|RUNS_ROOT|MIXERCSEG' slurm/env.sh
 The evaluation now also reports, for splits with crack-free tiles, `clean_false_alarm_rate` (share of
 crack-free tiles with > 0.1 % predicted crack pixels) and `cracked_iou` (IoU over the cracked tiles only).
 
+**One dataset for everything.** Every job of this repo (benchmark, MixerCSeg, SCSegamba, nnU-Net,
+ablation, evaluation) reads the split from `DATA_ROOT` in `slurm/env.sh`, so set it once, as above.
+Each run writes `dataset.json` (tile counts + a fingerprint of the tile names of train/val/test);
+`train.py` refuses to resume a run on another split, and the report stops if one `RUNS_ROOT` holds
+runs of two splits. Scripts outside this repo take the same folder explicitly:
+`DATA=~/dataset_v3/split_v3` for `~/deepcrackfinal` and for `~/MixerCSeg/slurm/train_split80.sbatch`.
+Earlier results (v1, v2 ablation, the 16 Nov final DeepCrack) used other splits and are not compared.
+
 **MixerCSeg** (CVPR 2026, own env: VMamba's selective-scan kernel is compiled for the GPU):
 
 ```bash
