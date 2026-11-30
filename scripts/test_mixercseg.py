@@ -41,11 +41,15 @@ def main() -> int:
         from losses import BCEDiceLoss
         from models import build_model
 
+        import yaml
+
+        amp = bool(yaml.safe_load((REPO_ROOT / "configs" / "mixercseg.yaml").read_text()).get("train", {}).get("amp", True))
+        print(f"AMP (from configs/mixercseg.yaml): {amp}")
         model = build_model("mixercseg", pretrained=False, config={}).cuda()
         print(f"[ok] MixerCSeg built: {sum(p.numel() for p in model.parameters()) / 1e6:.2f} M parameters")
         loss_fn = BCEDiceLoss()
         optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4)
-        scaler = engine.grad_scaler(torch.device("cuda"), True)
+        scaler = engine.grad_scaler(torch.device("cuda"), amp)
         largest = 0
         for batch in (1, 2, 4, 8, 16):
             try:
@@ -53,7 +57,7 @@ def main() -> int:
                 images = torch.rand(batch, 3, 256, 256, device="cuda")
                 masks = (torch.rand(batch, 1, 256, 256, device="cuda") > 0.97).float()
                 model.train()
-                with engine.autocast(torch.device("cuda"), True):
+                with engine.autocast(torch.device("cuda"), amp):
                     logits = model(images)
                 assert logits.shape == masks.shape, f"output {tuple(logits.shape)} != {tuple(masks.shape)}"
                 loss = loss_fn(logits, masks)
@@ -88,7 +92,7 @@ def main() -> int:
             if step == 3:
                 torch.cuda.synchronize()
                 start = time.time()
-            with engine.autocast(torch.device("cuda"), True):
+            with engine.autocast(torch.device("cuda"), amp):
                 loss = loss_fn(model(images), masks)
             optimizer.zero_grad()
             scaler.scale(loss).backward()
