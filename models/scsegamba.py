@@ -11,6 +11,7 @@ arch='Crack', + MFS head) and is trained from scratch, as in the paper.
 
 from __future__ import annotations
 
+import torch
 import torch.nn.functional as F
 from torch import nn
 
@@ -37,6 +38,23 @@ class SCSegamba(nn.Module):
         return logits[..., :height, :width]
 
 
+def _dysample_sample(self, x, offset):
+    """Official DySample.sample with one .view -> .reshape: for batch > 1 the coordinate tensor is not
+    contiguous (meshgrid + transpose broadcast against the offsets) and .view raises. Same numbers."""
+    B, _, H, W = offset.shape
+    offset = offset.view(B, 2, -1, H, W)
+    coords_h = torch.arange(H) + 0.5
+    coords_w = torch.arange(W) + 0.5
+    coords = torch.stack(torch.meshgrid([coords_w, coords_h], indexing="ij")
+                         ).transpose(1, 2).unsqueeze(1).unsqueeze(0).type(x.dtype).to(x.device)
+    normalizer = torch.tensor([W, H], dtype=x.dtype, device=x.device).view(1, 2, 1, 1, 1)
+    coords = 2 * (coords + offset) / normalizer - 1
+    coords = F.pixel_shuffle(coords.reshape(B, -1, H, W), self.scale).view(
+        B, 2, -1, self.scale * H, self.scale * W).permute(0, 2, 3, 4, 1).contiguous().flatten(0, 1)
+    return F.grid_sample(x.reshape(B * self.groups, -1, H, W), coords, mode="bilinear",
+                         align_corners=False, padding_mode="border").view(B, -1, self.scale * H, self.scale * W)
+
+
 def build_scsegamba() -> nn.Module:
     repository = third_party_dir("SCSegamba", "SCSEGAMBA_DIR")
     with foreign_packages(repository, ("models", "mmcls", "util", "datasets", "eval")):
@@ -44,7 +62,9 @@ def build_scsegamba() -> nn.Module:
         # official order; importing SAVSS first makes SAVSS_layer re-enter the half-loaded SAVSS module.
         from models.decoder import Decoder  # type: ignore[import-not-found]
         from mmcls.SAVSS_dev.models.SAVSS.SAVSS import SAVSS  # type: ignore[import-not-found]
+        from models.DySample import DySample  # type: ignore[import-not-found]
 
+        DySample.sample = _dysample_sample
         backbone = SAVSS(arch="Crack", out_indices=(0, 1, 2, 3), drop_path_rate=0.2, final_norm=True,
                          convert_syncbn=True)
         network = Decoder(backbone)

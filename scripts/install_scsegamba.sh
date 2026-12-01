@@ -31,7 +31,8 @@ MAMBA_SKIP_CUDA_BUILD=TRUE CAUSAL_CONV1D_SKIP_CUDA_BUILD=TRUE pip install mamba-
 pip install "transformers==4.36.2" "triton==2.0.0"
 pip install timm lmdb mmengine "numpy<2"
 # What the benchmark code itself needs in this env (train.py, data.py, evaluate.py):
-pip install "albumentations>=1.4,<2.1" opencv-python-headless pyyaml scipy scikit-image pandas matplotlib thop
+# opencv >= 4.12 requires numpy 2, but torch 1.13 is built against numpy 1.x: keep both below
+pip install "albumentations>=1.4,<2.1" "opencv-python-headless<4.12" "numpy<2" pyyaml scipy scikit-image pandas matplotlib thop
 
 bash scripts/install_third_party.sh scsegamba
 python -c "import torch, mamba_ssm, mmcv; print('torch', torch.__version__, '| cuda build', torch.version.cuda, '| mmcv', mmcv.__version__, '| mamba-ssm ok')"
