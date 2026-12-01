@@ -27,6 +27,8 @@ mim install mmcv-full
 pip install packaging ninja wheel
 # No nvcc on the login node: skip compiling, setup.py then fetches the prebuilt wheel for this torch/CUDA/python
 MAMBA_SKIP_CUDA_BUILD=TRUE CAUSAL_CONV1D_SKIP_CUDA_BUILD=TRUE pip install mamba-ssm==1.2.0 --no-build-isolation
+# mamba-ssm pulls the newest transformers / triton, which no longer fit torch 1.13 (GreedySearchDecoderOnlyOutput gone)
+pip install "transformers==4.36.2" "triton==2.0.0"
 pip install timm lmdb mmengine "numpy<2"
 # What the benchmark code itself needs in this env (train.py, data.py, evaluate.py):
 pip install "albumentations>=1.4,<2.1" opencv-python-headless pyyaml scipy scikit-image pandas matplotlib thop
