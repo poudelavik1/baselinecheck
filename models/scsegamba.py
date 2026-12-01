@@ -28,10 +28,14 @@ class SCSegamba(nn.Module):
         self.multiple = multiple
 
     def forward(self, x):
+        # The official SAVSS layer recovers the token grid as H = W = sqrt(L): it only takes square inputs.
+        # Pad to a square side that is a multiple of 32 (training crops are 256x256: unchanged).
         height, width = x.shape[-2:]
-        pad_h, pad_w = (-height) % self.multiple, (-width) % self.multiple
+        side = -(-max(height, width) // self.multiple) * self.multiple
+        pad_h, pad_w = side - height, side - width
         if pad_h or pad_w:
-            x = F.pad(x, (0, pad_w, 0, pad_h), mode="reflect")
+            mode = "reflect" if pad_h < height and pad_w < width else "replicate"
+            x = F.pad(x, (0, pad_w, 0, pad_h), mode=mode)
         logits = self.network(x)
         if logits.shape[-2:] != x.shape[-2:]:
             logits = F.interpolate(logits, size=x.shape[-2:], mode="bilinear", align_corners=False)
