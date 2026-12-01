@@ -176,6 +176,13 @@ register("unet_convnext_t", "CNN", "tier1", smp("Unet", "tu-convnext_tiny"), "U-
 register("linknet_r34", "CNN", "tier1", smp("Linknet", "resnet34"), "LinkNet R34")
 register("manet_r34", "CNN", "tier1", smp("MAnet", "resnet34"), "MA-Net R34")
 register("deepcrack", "crack-specific", "tier1", deepcrack, "DeepCrack")
+# Added 2026-12-01 (dataset v3): designs the list above does not cover, all in the main env
+register("pspnet_r34", "CNN", "tier1", smp("PSPNet", "resnet34"), "PSPNet R34")              # pyramid pooling, 1/8 output
+register("pan_r34", "CNN", "tier1", smp("PAN", "resnet34"), "PAN R34")                       # pyramid attention
+register("upernet_convnext_t", "CNN", "tier1", smp("UPerNet", "tu-convnext_tiny"), "UPerNet ConvNeXt-T")
+register("unet_hrnet_w18", "CNN", "tier1", smp("Unet", "tu-hrnet_w18"), "U-Net HRNet-W18")  # high-resolution branches
+register("unet_mitb2", "Transformer", "tier1", smp("Unet", "mit_b2"), "U-Net MiT-B2")       # SegFormer encoder, U-Net decoder
+register("unet_mobilenetv2", "CNN", "tier1", smp("Unet", "mobilenet_v2"), "U-Net MobileNetV2")  # lightweight / edge
 # Tier 2 (each isolated; a failure never blocks the others)
 register("crackformer", "crack-specific", "tier2", crackformer, "CrackFormer-II")
 register("scsegamba", "Mamba", "tier2", scsegamba, "SCSegamba", env="scsegamba")

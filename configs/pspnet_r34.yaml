@@ -1,0 +1,3 @@
+# PSPNet R34 | family: CNN | tier1
+# Everything not set here comes from base.yaml (the shared benchmark protocol).
+model: pspnet_r34

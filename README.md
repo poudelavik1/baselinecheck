@@ -17,8 +17,8 @@ one line there, then `python scripts/make_configs.py`.
 |---|---|---|
 | my-existing | `hairline_unet`, `swin_unet` (architectures ported unchanged) | core |
 | CNN | `unet_r34`, `unet_r50`, `unet_effb4`, `unetpp_r34`, `deeplabv3p_r34`, `fpn_r34`, `unet_r34_scse` | core |
-| CNN | `unet_convnext_t`, `linknet_r34`, `manet_r34` | tier1 |
-| Transformer | `segformer_b2` | tier1 |
+| CNN | `unet_convnext_t`, `linknet_r34`, `manet_r34`, `pspnet_r34`, `pan_r34`, `upernet_convnext_t`, `unet_hrnet_w18`, `unet_mobilenetv2` | tier1 |
+| Transformer | `segformer_b2`, `unet_mitb2` | tier1 |
 | crack-specific | `deepcrack` (Liu et al., 2019) | tier1 |
 | crack-specific | `crackformer` (official code, cloned) | tier2 |
 | Mamba | `scsegamba` (official code, own env) | tier2 |
