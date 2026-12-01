@@ -14,6 +14,7 @@ from __future__ import annotations
 import torch.nn.functional as F
 from torch import nn
 
+from .mixercseg import _revert_sync_bn
 from .third_party import foreign_packages, third_party_dir
 
 
@@ -39,10 +40,13 @@ class SCSegamba(nn.Module):
 def build_scsegamba() -> nn.Module:
     repository = third_party_dir("SCSegamba", "SCSEGAMBA_DIR")
     with foreign_packages(repository, ("models", "mmcls", "util", "datasets", "eval")):
-        from mmcls.SAVSS_dev.models.SAVSS.SAVSS import SAVSS  # type: ignore[import-not-found]
+        # Import order matters: models/__init__ -> decoder -> SAVSS -> SAVSS_layer -> models.GBC is the
+        # official order; importing SAVSS first makes SAVSS_layer re-enter the half-loaded SAVSS module.
         from models.decoder import Decoder  # type: ignore[import-not-found]
+        from mmcls.SAVSS_dev.models.SAVSS.SAVSS import SAVSS  # type: ignore[import-not-found]
 
         backbone = SAVSS(arch="Crack", out_indices=(0, 1, 2, 3), drop_path_rate=0.2, final_norm=True,
                          convert_syncbn=True)
         network = Decoder(backbone)
-    return SCSegamba(network)
+    # One GPU, no process group: SyncBatchNorm (convert_syncbn) back to BatchNorm2d, same computation.
+    return SCSegamba(_revert_sync_bn(network))
