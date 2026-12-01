@@ -25,7 +25,8 @@ pip install $TORCH_SPEC -f https://download.pytorch.org/whl/torch_stable.html
 pip install -U openmim
 mim install mmcv-full
 pip install packaging ninja wheel
-pip install mamba-ssm==1.2.0 --no-build-isolation   # its setup.py imports torch (fetches the prebuilt wheel)
+# No nvcc on the login node: skip compiling, setup.py then fetches the prebuilt wheel for this torch/CUDA/python
+MAMBA_SKIP_CUDA_BUILD=TRUE CAUSAL_CONV1D_SKIP_CUDA_BUILD=TRUE pip install mamba-ssm==1.2.0 --no-build-isolation
 pip install timm lmdb mmengine "numpy<2"
 # What the benchmark code itself needs in this env (train.py, data.py, evaluate.py):
 pip install "albumentations>=1.4,<2.1" opencv-python-headless pyyaml scipy scikit-image pandas matplotlib thop
