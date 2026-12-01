@@ -78,6 +78,28 @@ def main() -> int:
                 out = model(torch.rand(1, 3, *size, device="cuda"))
                 assert out.shape[-2:] == size, f"eval output {tuple(out.shape)} for input {size}"
         print("[ok] evaluation forward at 256, 320, 384x544 and 512 px")
+        # Speed at the benchmark batch: does 80 epochs fit in the 1-day job limit (train.py resumes after it)?
+        import time
+
+        batch = min(16, largest)
+        images = torch.rand(batch, 3, 256, 256, device="cuda")
+        masks = (torch.rand(batch, 1, 256, 256, device="cuda") > 0.97).float()
+        model.train()
+        for step in range(13):
+            if step == 3:
+                torch.cuda.synchronize()
+                start = time.time()
+            with engine.autocast(torch.device("cuda"), True):
+                loss = loss_fn(model(images), masks)
+            optimizer.zero_grad()
+            scaler.scale(loss).backward()
+            scaler.step(optimizer)
+            scaler.update()
+        torch.cuda.synchronize()
+        seconds = (time.time() - start) / 10
+        steps = 23000 // batch
+        print(f"[ok] {seconds:.3f} s per step at batch {batch} -> ~{seconds * steps / 60:.0f} min per epoch "
+              f"(~{steps} steps), ~{seconds * steps * 80 / 3600:.1f} h for 80 epochs (+ validation)")
         accumulate = max(1, 16 // largest)
         print(f"\nPASS. Benchmark batch is 16: use train.batch_size={min(16, largest)} train.accum_steps={accumulate} "
               "in configs/scsegamba.yaml" + (" (already the default)." if largest >= 16 else "."))
