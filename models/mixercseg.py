@@ -18,7 +18,8 @@ paper. Three things the benchmark needs around it, none of which changes the wei
 * SyncBatchNorm (the official encoder converts to it) is turned back into BatchNorm2d: one
   GPU, no process group; on a single GPU both compute the same thing.
 Also, the DEGConv orientation histogram is computed without its Python loop (same numbers,
-much faster).
+much faster), and the mixer's outputs are cast back to the scan's float32 so that mixed
+precision (AMP) works (the official code trains in float32 only).
 """
 
 from __future__ import annotations
@@ -149,6 +150,26 @@ def _revert_sync_bn(module: nn.Module) -> nn.Module:
     return module
 
 
+def _keep_scan_dtype(network: nn.Module) -> nn.Module:
+    """Mixed precision: the mixer writes its global / local module outputs back into the selective-scan
+    output by index (ys[...] = g_ys). The scan output is float32, but under autocast the modules return
+    float16 and the index_put fails. Cast each output to its input's dtype (forward patched per instance,
+    so the state_dict keys stay the official ones). In float32 this changes nothing."""
+    def keep(module: nn.Module) -> None:
+        inner = module.forward
+
+        def forward(x, *args, **kwargs):
+            return inner(x, *args, **kwargs).to(x.dtype)
+        module.forward = forward
+
+    for module in network.modules():
+        if getattr(module, "mixer", False):
+            for name in ("global_module", "local_module"):
+                if isinstance(getattr(module, name, None), nn.Module):
+                    keep(getattr(module, name))
+    return network
+
+
 def build_mixercseg() -> nn.Module:
     repository = third_party_dir("MixerCSeg", "MIXERCSEG_DIR")
     with foreign_packages(repository, PACKAGES):
@@ -170,4 +191,4 @@ def build_mixercseg() -> nn.Module:
             vmamba.cross_merge_fn = lambda y, in_channel_first=True, out_channel_first=True, one_by_one=False, \
                 scans=0, force_torch=False: csm.CrossMergeF.apply(y, in_channel_first, out_channel_first, one_by_one,
                                                                   scans)
-    return MixerCSeg(_revert_sync_bn(network))
+    return MixerCSeg(_keep_scan_dtype(_revert_sync_bn(network)))

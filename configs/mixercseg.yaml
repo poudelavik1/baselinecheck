@@ -1,5 +1,5 @@
 # MixerCSeg (CVPR 2026) | family: Mamba | tier2 | own env (slurm/mixercseg.sbatch)
 # Everything not set here comes from base.yaml (the shared benchmark protocol).
+# Mixed precision (base.yaml amp: true) works through models/mixercseg.py, which casts the mixer's
+# outputs back to the scan's float32. In pure float32 one seed took ~148 h for 80 epochs (job 22442).
 model: mixercseg
-train:
-  amp: false                 # fp32 like the official code: VMamba's mixer index_put fails with half precision
