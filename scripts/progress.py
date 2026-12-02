@@ -4,8 +4,8 @@
     python scripts/progress.py                     # uses RUNS_ROOT from slurm/env.sh if sourced
     python scripts/progress.py --protocol original
 
-Status: done (FINISHED written), running (history updated in the last 30 min),
-stalled (no update for 30 min and not finished: failed, timed out or waiting to resume).
+Status: done (FINISHED written), running (updated within 1.5 epochs, at least 30 min; 2 h before the
+first epoch ends), stalled (no update for longer and not finished: failed, timed out or waiting to resume).
 """
 
 from __future__ import annotations
@@ -44,10 +44,15 @@ def main() -> None:
             epochs = cfg.load_config(str(run / "config.yaml"))["train"]["epochs"]
         except Exception:
             epochs = "?"
-        age = time.time() - history.stat().st_mtime if history.exists() else None
+        # Last sign of life: history.csv, or (before the first epoch ends) the newest file in the run folder
+        files = [history] if history.exists() else [f for f in run.iterdir() if f.is_file()]
+        age = time.time() - max(f.stat().st_mtime for f in files) if files else None
+        # A run counts as alive for 1.5 epochs (at least 30 min; 2 h before its first epoch: slow models)
+        mean_epoch = sum(float(r["seconds"]) for r in rows) / len(rows) if rows else 0.0
+        window = max(1800.0, 1.5 * mean_epoch) if rows else 7200.0
         if (run / "FINISHED").exists():
             status = "done"
-        elif age is not None and age < 1800:
+        elif age is not None and age < window:
             status = "running"
         else:
             status = "stalled"
