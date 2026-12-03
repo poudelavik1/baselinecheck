@@ -59,16 +59,27 @@ def _dysample_sample(self, x, offset):
                          align_corners=False, padding_mode="border").view(B, -1, self.scale * H, self.scale * W)
 
 
+# The official classes, imported once per process. foreign_packages releases the module names after the
+# build, so a second build (evaluate.py: evaluation, then efficiency) would import mmcls again, and mmcls
+# registers its 'mmcls' scope in mmcv's global registry at import: the second registration fails
+# ("AssertionError: scope mmcls exists in model registry"). Reusing the classes avoids the re-import.
+_CLASSES: tuple | None = None
+
+
 def build_scsegamba() -> nn.Module:
+    global _CLASSES
     repository = third_party_dir("SCSegamba", "SCSEGAMBA_DIR")
     with foreign_packages(repository, ("models", "mmcls", "util", "datasets", "eval")):
-        # Import order matters: models/__init__ -> decoder -> SAVSS -> SAVSS_layer -> models.GBC is the
-        # official order; importing SAVSS first makes SAVSS_layer re-enter the half-loaded SAVSS module.
-        from models.decoder import Decoder  # type: ignore[import-not-found]
-        from mmcls.SAVSS_dev.models.SAVSS.SAVSS import SAVSS  # type: ignore[import-not-found]
-        from models.DySample import DySample  # type: ignore[import-not-found]
+        if _CLASSES is None:
+            # Import order matters: models/__init__ -> decoder -> SAVSS -> SAVSS_layer -> models.GBC is the
+            # official order; importing SAVSS first makes SAVSS_layer re-enter the half-loaded SAVSS module.
+            from models.decoder import Decoder  # type: ignore[import-not-found]
+            from mmcls.SAVSS_dev.models.SAVSS.SAVSS import SAVSS  # type: ignore[import-not-found]
+            from models.DySample import DySample  # type: ignore[import-not-found]
 
-        DySample.sample = _dysample_sample
+            DySample.sample = _dysample_sample
+            _CLASSES = (Decoder, SAVSS)
+        Decoder, SAVSS = _CLASSES
         backbone = SAVSS(arch="Crack", out_indices=(0, 1, 2, 3), drop_path_rate=0.2, final_norm=True,
                          convert_syncbn=True)
         network = Decoder(backbone)
