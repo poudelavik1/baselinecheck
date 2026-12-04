@@ -1,3 +1,7 @@
 # MA-Net R34 | family: CNN | tier1
 # Everything not set here comes from base.yaml (the shared benchmark protocol).
+# Deviation: float32 instead of mixed precision. In fp16 the position-attention block (PAB) overflows and
+# all three seeds diverged at the learning-rate peak (job 22657 tasks 12-14, epochs 3-5; also seen in v1).
 model: manet_r34
+train:
+  amp: false
