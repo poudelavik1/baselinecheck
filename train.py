@@ -250,7 +250,7 @@ def main() -> int:
             ema.updates = checkpoint["ema_updates"]
         state = checkpoint["state"]
         batch_size, accum_steps = checkpoint["batch_size"], checkpoint["accum_steps"]
-        torch.set_rng_state(checkpoint["torch_rng"])
+        torch.set_rng_state(checkpoint["torch_rng"].cpu())  # map_location moved it to the GPU
         truncate_history(history_path, state["epoch"])
         print(f"[resume] from epoch {state['epoch']} (best val IoU {state['best_iou']:.4f} at epoch {state['best_epoch']})")
     else:
