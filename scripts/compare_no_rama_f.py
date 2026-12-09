@@ -95,7 +95,7 @@ def pooled(records: list[dict]) -> dict:
     out = {"tiles": len(records), **metrics.scores(tp, fp, fn)}
     try:
         full = metrics.pooled_metrics(records, TOLERANCES)
-        out.update({k: full[k] for k in full if k.startswith(("tol_f1", "false_alarm", "clean"))})
+        out.update({k: full[k] for k in full if k.startswith(("tol_", "false_alarm", "clean"))})
     except (KeyError, TypeError):
         pass
     return out
@@ -152,7 +152,8 @@ def main() -> int:
     summary_df, groups_df, datasets_df = pd.DataFrame(summary), pd.DataFrame(group_rows), pd.DataFrame(dataset_rows)
     summary_df.round(4).to_csv(out / "summary.csv", index=False)
 
-    stats = groups_df.groupby(["group", "training"])[["iou", "f1", "precision", "recall"]].agg(["mean", "std"])
+    cols = [c for c in ["iou", "f1", "precision", "recall", "tol_f1_2", "tol_precision_2", "tol_recall_2"] if c in groups_df]
+    stats = groups_df.groupby(["group", "training"])[cols].agg(["mean", "std"])
     stats.columns = [f"{a}_{b}" for a, b in stats.columns]
     stats = stats.reset_index()
     stats.round(4).to_csv(out / "groups.csv", index=False)
