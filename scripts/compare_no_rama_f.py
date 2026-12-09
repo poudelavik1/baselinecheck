@@ -30,7 +30,40 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import pandas as pd  # noqa: E402
 
 import metrics  # noqa: E402
-from per_dataset import OWN, dataset_of  # noqa: E402
+
+# dataset of a tile from its file name (as in scripts/per_dataset.py)
+OWN = "own (bridge / tower drone survey)"
+PUBLIC = "public"
+# (dataset, origin, file-name pattern) in matching order
+DATASETS = [
+    ("CRACK500", PUBLIC, r"^crack500_"),
+    ("Rissbilder (Florian)", PUBLIC, r"^rissbilder"),
+    ("Volker", PUBLIC, r"^volker_"),
+    ("GAPS384", PUBLIC, r"^gaps384_"),
+    ("CrackTree200", PUBLIC, r"^cracktree"),
+    ("CFD", PUBLIC, r"^cfd_"),
+    ("Eugen Muller", PUBLIC, r"^eugen"),
+    ("Sylvie Chambon", PUBLIC, r"^sylvie"),
+    ("NCCD-PF", PUBLIC, r"^image_\d+$"),
+    ("SUT-Crack", PUBLIC, r"^sut_"),
+    ("DeepCrack (Liu 2019)", PUBLIC, r"^(\d+-\d+|\d+|img_?\d+(-\d+)?|7q3a\d+-\d+)$"),
+    ("numbered PNG tiles (1_034.png style)", PUBLIC + "?", r"^\d+_\d+$"),
+    ("EH104", OWN, r"^eh104_"),
+    ("RAMA8 faces F3-F8", OWN, r"^f\d_r\d+_c\d+$"),
+    ("RAMA8 west face", OWN, r"^rama8_west"),
+    ("RAMA8 east face", OWN, r"^rama8_east"),
+    ("Towers 01-06", OWN, r"^0\d_[ew]tower"),
+    ("type_a_front", OWN, r"^type_a_front"),
+]
+PATTERNS = [(name, origin, re.compile(pattern, re.IGNORECASE)) for name, origin, pattern in DATASETS]
+
+
+def dataset_of(name: str) -> tuple[str, str]:
+    for dataset, origin, pattern in PATTERNS:
+        if pattern.search(name):
+            return dataset, origin
+    return "other", "?"
+
 
 TRAININGS = {"benchmark": "All training tiles", "no_rama_f": "Without RAMA8 F3-F8"}
 RAMA_F = re.compile(r"^f[3-8]_r\d+_c\d+$", re.IGNORECASE)
