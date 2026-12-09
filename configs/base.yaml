@@ -9,6 +9,7 @@ run_name: null               # folder of the run; null = the model name (ablatio
 data:
   crop_size: 256             # training crop (tiles smaller than this are padded)
   exclude_regex: []          # e.g. ["^sut_"] drops tiles whose name matches (case-insensitive)
+  exclude_regex_train: []    # the same, for the training split only (val/test unchanged)
   eval_max_side: 1024        # larger images are predicted with a sliding window
   eval_window: 512
   eval_stride: 448

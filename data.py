@@ -233,7 +233,10 @@ class CrackDataset(Dataset):
     """Tile pairs of one split. With a transform: augmented crops; without: full tiles."""
 
     def __init__(self, root: Path, split: str, config: dict[str, Any], transform=None, limit: int = 0):
-        self.pairs = subsample(collect_pairs(Path(root), split, config["data"].get("exclude_regex")), limit)
+        exclude = list(config["data"].get("exclude_regex") or [])
+        if split == "train":   # exclude_regex_train: left out of training only; val/test stay unchanged
+            exclude += list(config["data"].get("exclude_regex_train") or [])
+        self.pairs = subsample(collect_pairs(Path(root), split, exclude), limit)
         if not self.pairs:
             raise ValueError(f"No tiles in the {split} split of {root}")
         self.transform = transform

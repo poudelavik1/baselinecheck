@@ -1,0 +1,10 @@
+# DeepCrack under the benchmark protocol, trained WITHOUT the RAMA8 face tiles F3-F8
+# (F3_r0001_c0016.jpg ...; there are no F1/F2). The files stay in the dataset: they are only skipped
+# by the training loader. Validation and test are unchanged, so the score compares directly with the
+# benchmark DeepCrack (0.563 mean val IoU). Output: $RUNS_ROOT/no_rama_f/deepcrack/seed_<n>
+#   bash slurm/submit_no_rama_f.sh
+_base_: ../base.yaml
+protocol: no_rama_f
+model: deepcrack
+data:
+  exclude_regex_train: ['^f[3-8]_r[0-9]+_c[0-9]+$']
