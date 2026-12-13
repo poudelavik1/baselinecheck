@@ -21,7 +21,7 @@ def family_label(family: str) -> str:
     return FAMILY_LABELS.get(family, family)
 
 
-TIERS = ("core", "tier1", "tier2")
+TIERS = ("core", "tier1", "tier2", "extension")   # extension: own model variants, never in the default job list
 IMAGENET_MEAN, IMAGENET_STD = (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)
 HALF = (0.5, 0.5, 0.5)
 
@@ -138,6 +138,16 @@ def deepcrack(pretrained: bool, config: dict[str, Any]):
     return normalized(DeepCrack(pretrained=pretrained))
 
 
+def deepcrack_plus(backbone: str, **options: Any) -> Callable[..., Any]:
+    """DeepCrack+ (models/deepcrack_plus.py); config `model_args` can override any option."""
+    def build(pretrained: bool, config: dict[str, Any]):
+        from .deepcrack_plus import DeepCrackPlus
+
+        args = {"backbone": backbone, **options, **config.get("model_args", {})}
+        return normalized(DeepCrackPlus(pretrained=pretrained, **args))
+    return build
+
+
 def crackformer(pretrained: bool, config: dict[str, Any]):
     from .crackformer import build_crackformer
 
@@ -188,3 +198,17 @@ register("crackformer", "crack-specific", "tier2", crackformer, "CrackFormer-II"
 register("scsegamba", "Mamba", "tier2", scsegamba, "SCSegamba", env="scsegamba")
 register("mixercseg", "Mamba", "tier2", mixercseg, "MixerCSeg", env="mixercseg")
 register("nnunet", "auto-configured", "tier2", None, "nnU-Net v2 (2D)", env="nnunet", external=True)
+# Extension (2026-12-13): DeepCrack+ = DeepCrack with a modern backbone, scSE side attention, attention-guided
+# fusion and a trainable guided filter. The R34 rows add one change at a time (component ablation);
+# the last three are the full model on each backbone. Submit with: bash slurm/submit.sh --tiers extension
+_NO_EXTRAS = {"side_attention": False, "fusion": "conv", "guided_filter": False}
+register("deepcrack_r34", "my-existing", "extension", deepcrack_plus("resnet34", **_NO_EXTRAS),
+         "DeepCrack R34")
+register("deepcrack_r34_scse", "my-existing", "extension",
+         deepcrack_plus("resnet34", fusion="conv", guided_filter=False), "DeepCrack R34 + scSE")
+register("deepcrack_r34_scse_af", "my-existing", "extension", deepcrack_plus("resnet34", guided_filter=False),
+         "DeepCrack R34 + scSE + att. fusion")
+register("deepcrack_plus_r34", "my-existing", "extension", deepcrack_plus("resnet34"), "DeepCrack+ R34")
+register("deepcrack_plus_r50", "my-existing", "extension", deepcrack_plus("resnet50"), "DeepCrack+ R50")
+register("deepcrack_plus_convnext_t", "my-existing", "extension", deepcrack_plus("convnext_t"),
+         "DeepCrack+ ConvNeXt-T")

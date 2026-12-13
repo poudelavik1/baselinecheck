@@ -40,7 +40,9 @@ def main() -> None:
 
     runs = cfg.runs_root(args.runs_root)
     lines = []
-    for spec in select(args.models, args.tiers, args.families, env=args.env):
+    # The extension tier (own model variants) is only listed when asked for by tier or name.
+    tiers = args.tiers or (None if args.models else [t for t in TIERS if t != "extension"])
+    for spec in select(args.models, tiers, args.families, env=args.env):
         folder = "configs" if args.protocol == "benchmark" else "configs/original"
         config_path = REPO_ROOT / folder / f"{spec.name}.yaml"
         if not config_path.exists():
