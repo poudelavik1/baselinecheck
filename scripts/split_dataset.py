@@ -83,6 +83,26 @@ def dataset_and_group(stem: str, block: int, run: int) -> tuple[str, str]:
     return "other", stem
 
 
+def own_dataset(source: str) -> str:
+    s = source.lower()
+    return "EH104" if "eh104" in s else \
+        "RAMA8 F3-F8" if re.fullmatch(r"rama8_f\d", s) else \
+        "RAMA8 " + s.split("-")[0][6:].upper() if s.startswith("rama8_") else \
+        "Pier 11" if s.startswith("11_pier") else \
+        "Towers" if s.startswith("kcp_") or re.match(r"^\d\d_", s) else source
+
+
+def index_dataset_and_group(row: dict, block: int, run: int) -> tuple[str, str]:
+    """Tiles described by an index.csv (COMBINED 512 from scripts/combine_512_datasets.py).
+
+    own tiles: x, y are pixel offsets; group = block x block areas of 256 px (8 -> 2048 px, the same
+    area of a face as for split_v3); public tiles: the original file name decides dataset and photo."""
+    if row["dataset"] == "own" and row["x"] != "":
+        side = 256 * block
+        return own_dataset(row["source"]), f"{row['source']}|{int(row['x']) // side}_{int(row['y']) // side}"
+    return dataset_and_group(normalized_stem(Path(row["original_file"])).lower(), block, run)
+
+
 def collect(source: Path) -> list[dict]:
     tiles = []
     for class_dir in sorted(p for p in source.iterdir() if p.is_dir()):
@@ -173,10 +193,19 @@ def main() -> int:
     ratios = tuple(r / sum(args.ratios) for r in args.ratios)
 
     tiles = collect(args.source)
+    index = {}
+    index_csv = args.source / "index.csv"
+    if index_csv.is_file():
+        with index_csv.open(newline="", encoding="utf-8") as handle:
+            index = {normalized_stem(Path(r["file"])): r for r in csv.DictReader(handle) if "dataset" in r}
+        if index:
+            print(f"grouping from {index_csv} ({len(index)} rows)")
     print(f"{len(tiles)} pairs; reading masks ...", flush=True)
     for i, tile in enumerate(tiles):
         tile["has_crack"] = has_crack(tile["mask"])
-        tile["dataset"], tile["group"] = dataset_and_group(tile["stem"], args.block, args.run)
+        row = index.get(tile["stem"])
+        tile["dataset"], tile["group"] = (index_dataset_and_group(row, args.block, args.run) if row else
+                                          dataset_and_group(tile["stem"], args.block, args.run))
         if (i + 1) % 5000 == 0:
             print(f"  {i + 1}/{len(tiles)}", flush=True)
     folder_classes = Counter(t["class"] for t in tiles)
