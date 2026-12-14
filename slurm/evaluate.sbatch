@@ -4,6 +4,7 @@
 #   sbatch slurm/evaluate.sbatch                                         # validation only
 #   sbatch --dependency=afterok:<array_job_id> slurm/evaluate.sbatch     # chained after the array
 #   sbatch --export=ALL,RUN_TEST=1 slurm/evaluate.sbatch                 # ONCE, at the very end: also the test set
+#   sbatch --export=ALL,OVERWRITE=1 slurm/evaluate.sbatch                # re-score every run on validation
 #
 # Model selection uses validation only. The test set is touched only with RUN_TEST=1, and
 # evaluate.py refuses to recompute existing test results unless --overwrite is given.
@@ -22,9 +23,13 @@ set -uo pipefail
 source slurm/common.sh
 COMMON=(--data-root "$DATA_ROOT" --runs-root "$RUNS_ROOT")
 STATUS=0
+# OVERWRITE=1 recomputes every validation result instead of skipping runs already evaluated.
+# It never applies to the test set.
+VAL_EXTRA=""
+if [ "${OVERWRITE:-0}" = "1" ]; then VAL_EXTRA="--overwrite"; fi
 
-python -u evaluate.py --split val "${COMMON[@]}" || STATUS=1
-python -u evaluate.py --split val --protocol original --no-efficiency "${COMMON[@]}" || STATUS=1
+python -u evaluate.py --split val $VAL_EXTRA "${COMMON[@]}" || STATUS=1
+python -u evaluate.py --split val --protocol original --no-efficiency $VAL_EXTRA "${COMMON[@]}" || STATUS=1
 if [ "${RUN_TEST:-0}" = "1" ]; then
     python -u evaluate.py --split test --no-efficiency "${COMMON[@]}" || STATUS=1
     python -u evaluate.py --split test --protocol original --no-efficiency "${COMMON[@]}" || STATUS=1
