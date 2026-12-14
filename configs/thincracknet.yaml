@@ -1,0 +1,4 @@
+# ThinCrackNet (Own) | family: my-existing | core
+# Everything not set here comes from base.yaml (the shared benchmark protocol).
+# No pretrained encoder: trained from scratch under the same protocol as every other model.
+model: thincracknet

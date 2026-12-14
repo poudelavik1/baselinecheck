@@ -132,6 +132,15 @@ def swin_unet(encoder: str = "swin_t") -> Callable[..., Any]:
     return build
 
 
+def thincracknet(pretrained: bool, config: dict[str, Any]):
+    """Own model for thin & sparse cracks (full-res stem, strip conv, context, attention gates,
+    deep supervision). Trained from scratch, so `pretrained` is ignored."""
+    from .thincracknet import ThinCrackNet
+
+    return normalized(ThinCrackNet(base=int(config.get("model_args", {}).get("base", 32)),
+                                   deep_supervision=_deep_supervision(config)))
+
+
 def deepcrack(pretrained: bool, config: dict[str, Any]):
     from .deepcrack import DeepCrack
 
@@ -172,6 +181,7 @@ def mixercseg(pretrained: bool, config: dict[str, Any]):
 # My existing models (architectures ported unchanged)
 register("hairline_unet", "my-existing", "core", hairline_unet("resnet34"), "HairlineUNet (R34)")
 register("swin_unet", "my-existing", "core", swin_unet("swin_t"), "Swin-UNet (hairline)")
+register("thincracknet", "my-existing", "core", thincracknet, "ThinCrackNet (Own)")   # added 2026-12-06
 # Core smp models
 register("unet_r34", "CNN", "core", smp("Unet", "resnet34"), "U-Net R34")
 register("unet_r50", "CNN", "core", smp("Unet", "resnet50"), "U-Net R50")

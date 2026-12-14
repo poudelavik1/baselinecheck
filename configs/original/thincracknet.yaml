@@ -1,0 +1,28 @@
+# ORIGINAL RECIPE of ThinCrackNet (MY CNN/thincracknet.py), reported in a SEPARATE table.
+# Kept from the original design: thin-crack loss (BCE + Tversky that weights missed crack
+# pixels 0.7 vs false alarms 0.3 + clDice with warm-up), deep supervision on the 4 side
+# outputs + main head, EMA, flip TTA. Uses the benchmark augmentation, split and
+# selection on val IoU, so it is comparable to the benchmark table.
+# Trained from scratch (no pretrained encoder): higher lr than the benchmark default.
+_base_: ../base.yaml
+protocol: original
+model: thincracknet
+train:
+  batch_size: 16
+  lr: 1.0e-3
+  patience: 25
+loss:
+  name: hairline
+  bce_weight: 0.3
+  tversky_weight: 1.0
+  cldice_weight: 0.5
+  false_positive_weight: 0.3
+  false_negative_weight: 0.7
+  skeleton_iterations: 10
+  auxiliary_weights: [0.08, 0.08, 0.08, 0.08, 0.08]   # 4 side outputs + main head (0.4 x mean)
+  label_tolerance: 0       # set 1-2 if masks are traced slightly off the crack (ignore ring)
+recipe:
+  ema_decay: 0.999
+  deep_supervision: true
+  tta: true
+  cldice_warmup_epochs: 5
