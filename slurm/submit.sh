@@ -23,7 +23,7 @@ source slurm/env.sh
 export PATH="$ENV_DIR/bin:$PATH"
 mkdir -p logs "$RUNS_ROOT/joblists"
 
-JOBLIST="$RUNS_ROOT/joblists/joblist_$(date +%Y%m%d_%H%M%S).txt"
+JOBLIST="$RUNS_ROOT/joblists/joblist_$(date +%Y%m%d_%H%M%S)_$$.txt"
 COUNT=$(python scripts/make_joblist.py --out "$JOBLIST" --runs-root "$RUNS_ROOT" "$@" | tail -n 1)
 if [ "$COUNT" -eq 0 ]; then
     echo "Nothing to submit (all selected runs are finished, or the filter matched no model)."
