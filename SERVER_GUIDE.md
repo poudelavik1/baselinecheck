@@ -154,8 +154,8 @@ the login node; then a GPU test gates the training array:
 
 ```bash
 python scripts/download_weights.py --models flexicracknet     # -> $WEIGHTS_CACHE/edgesam/edge_sam.pth
-bash slurm/submit_flexicracknet.sh                            # test, benchmark recipe x seeds 0 1 2, evaluation
-ONLY=both bash slurm/submit_flexicracknet.sh                  # also the paper's recipe (separate table, ~5x cost)
+bash slurm/submit_flexicracknet.sh                            # test, both recipes x seeds 0 1 2 (2 runs per 2-GPU job), evaluation
+ONLY=benchmark bash slurm/submit_flexicracknet.sh             # benchmark recipe only (the paper's recipe costs ~5x)
 ```
 
 **SCSegamba** (own env; Mamba needs compiled CUDA kernels):
