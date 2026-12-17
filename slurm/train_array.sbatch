@@ -64,8 +64,10 @@ else
         NUMBER=$((FIRST + LANE))
         LINE=$(sed -n "${NUMBER}p" "$JOBLIST")
         [ -n "$LINE" ] || continue                  # the last task of a list may have fewer lines
-        read -r NAME SEED _ <<< "$LINE"
-        LOG="logs/${SLURM_JOB_NAME:-job}_${SLURM_ARRAY_JOB_ID:-0}_${SLURM_ARRAY_TASK_ID}.${NAME}_s${SEED}.out"
+        read -r NAME SEED CONFIG <<< "$LINE"
+        TAG=""                                      # the original recipe gets its own log name
+        case "$CONFIG" in */original/*) TAG="_original" ;; esac
+        LOG="logs/${SLURM_JOB_NAME:-job}_${SLURM_ARRAY_JOB_ID:-0}_${SLURM_ARRAY_TASK_ID}.${NAME}${TAG}_s${SEED}.out"
         GPU=""
         if [ "${#JOB_GPUS[@]}" -gt 0 ]; then GPU="${JOB_GPUS[$((LANE % ${#JOB_GPUS[@]}))]}"; fi
         echo "lane $LANE : $NAME seed $SEED, GPU ${GPU:-default}, $WORKERS workers -> $LOG"
