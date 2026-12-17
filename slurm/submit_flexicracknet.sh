@@ -2,10 +2,10 @@
 # Train + evaluate FlexiCrackNet (Wan et al. 2025) on the cluster. Login node, from the root of the
 # clone whose slurm/env.sh names the dataset (DATA_ROOT) and results folder (RUNS_ROOT):
 #
-#     bash slurm/submit_flexicracknet.sh                  # test, both recipes x seeds 0 1 2 on 2 GPUs, evaluation
+#     bash slurm/submit_flexicracknet.sh                  # test, both recipes x seeds 0 1 2 on the most GPUs free, evaluation
 #     ONLY=benchmark bash slurm/submit_flexicracknet.sh   # one recipe only: benchmark | original | both
 #     SEEDS="0" bash slurm/submit_flexicracknet.sh        # fewer seeds
-#     GPUS=1 bash slurm/submit_flexicracknet.sh           # one run per job instead of two
+#     GPUS=2 bash slurm/submit_flexicracknet.sh           # fixed GPUs per job (default auto, see 2.)
 #     DRY_RUN=1 bash slurm/submit_flexicracknet.sh        # print the job list, submit nothing
 #
 # Once, on the LOGIN node (compute nodes are offline): fetch the EdgeSAM checkpoint (39 MB) into
@@ -13,8 +13,10 @@
 #
 # 1. GPU test (slurm/test_flexicracknet.sbatch, ~10 min)       -> logs/test_flexicracknet_<id>.out
 # 2. ONE training array over every (recipe, seed), starting only if the test passed (afterok).
-#    GPUS=n (default 2): each array task trains n runs at once, one per GPU (PACK=n), so the
-#    6 runs take 3 jobs and an odd run is paired with a run of the other recipe, never left alone.
+#    Each array task trains n runs at once, one per GPU (PACK=n). GPUS=auto (default) takes the most
+#    GPUs free on one node of $PARTITION right now: 4 (QOS gpu4, which caps a job at 1 day; a run cut
+#    off resumes from last.pt when resubmitted) if a node has 4 free, else 2 (QOS normal, 3 days).
+#    Never more GPUs than runs; an odd run is paired with a run of the other recipe, never left alone.
 #      benchmark protocol (configs/flexicracknet.yaml)           -> same table as the other models
 #      original recipe   (configs/original/flexicracknet.yaml)   -> separate "original recipe" table
 #    Finished runs are skipped and interrupted ones resume from last.pt: resubmitting is safe.
@@ -28,7 +30,22 @@ source slurm/env.sh
 export PATH="$ENV_DIR/bin:$PATH"
 mkdir -p logs "$RUNS_ROOT/joblists"
 ONLY="${ONLY:-both}"
-GPUS="${GPUS:-2}"
+GPUS="${GPUS:-auto}"
+# Most GPUs free on any one node of $PARTITION (configured minus allocated).
+max_free_gpus() {
+    local best=0 node cfg alloc
+    for node in $(sinfo -h -N -p "$PARTITION" -o %N | sort -u); do
+        cfg=$(scontrol show node "$node" | grep -oE 'CfgTRES=[^ ]*' | grep -oE 'gres/gpu=[0-9]+' | cut -d= -f2)
+        alloc=$(scontrol show node "$node" | grep -oE 'AllocTRES=[^ ]*' | grep -oE 'gres/gpu=[0-9]+' | cut -d= -f2)
+        [ $(( ${cfg:-0} - ${alloc:-0} )) -gt "$best" ] && best=$(( ${cfg:-0} - ${alloc:-0} ))
+    done
+    echo "$best"
+}
+if [ "$GPUS" = "auto" ]; then
+    FREE=$(max_free_gpus)
+    if [ "$FREE" -ge 4 ]; then GPUS=4; else GPUS=2; fi
+    echo "most free GPUs on one node now: $FREE -> $GPUS GPUs per job"
+fi
 read -r -a SEED_LIST <<< "${SEEDS:-0 1 2}"
 PROTOCOLS=()
 [ "$ONLY" = "both" ] || [ "$ONLY" = "benchmark" ] && PROTOCOLS+=(benchmark)
@@ -54,6 +71,11 @@ if [ "$COUNT" -eq 0 ]; then
     exit 0
 fi
 [ "$GPUS" -le "$COUNT" ] || GPUS=$COUNT            # never hold a GPU no run will use
+QOS_ARGS=""
+if [ "$GPUS" -gt 2 ]; then                         # QOS normal allows 2 GPUs per user, gpu4 allows 4 for 1 day
+    QOS_ARGS="--qos=gpu4"
+    TIME="${TIME:-1-00:00:00}"
+fi
 TASKS=$(( (COUNT + GPUS - 1) / GPUS ))
 echo "Job list: $JOBLIST ($COUNT runs in $TASKS jobs of $GPUS GPU(s))"
 nl -v0 "$JOBLIST"
@@ -65,7 +87,7 @@ echo "1. GPU test: job $TEST  (logs/test_flexicracknet_$TEST.out)"
 
 export JOBLIST PACK="$GPUS" TRAIN_ARGS="${TRAIN_ARGS:-}"
 ARRAY=$(sbatch --parsable --partition="$PARTITION" --array="0-$((TASKS - 1))%${MAX_PARALLEL:-4}" --export=ALL \
-    --gres="gpu:$GPUS" --cpus-per-task=$((8 * GPUS)) --mem=$((24 * GPUS))G --time="${TIME:-3-00:00:00}" \
+    --gres="gpu:$GPUS" --cpus-per-task=$((8 * GPUS)) --mem=$((24 * GPUS))G --time="${TIME:-3-00:00:00}" $QOS_ARGS \
     --dependency="afterok:$TEST" ${SBATCH_ARGS:-} slurm/train_array.sbatch)
 ARRAY="${ARRAY%%;*}"
 echo "2. Training: array $ARRAY ($TASKS jobs, starts after test $TEST passes)"
