@@ -1,0 +1,32 @@
+# ORIGINAL RECIPE of FlexiCrackNet (paper Sec. IV-A), reported in a SEPARATE table.
+# Kept from the paper: BCE + Dice (1:1, Eq. 4), AdamW lr 3e-4 with cosine decay, 100 epochs,
+# batch 2, 512 x 512 input, only rotations and flips as augmentation, no EMA.
+# Not kept: the paper trains on DeepCrack alone and does not say how it picks the checkpoint;
+# here the benchmark split is used and the checkpoint is selected on val IoU, so it stays
+# comparable with the benchmark table. Cost: roughly 5x a benchmark run (4x the pixels per
+# epoch, 100 instead of 80 epochs).
+_base_: ../base.yaml
+protocol: original
+model: flexicracknet
+data:
+  crop_size: 512
+aug:
+  flip: true
+  rotate90: true
+  affine_p: 0.3
+  affine_scale: [1.0, 1.0]
+  affine_rotate: [-15, 15]
+  brightness_contrast_p: 0
+  hsv_p: 0
+  blur_noise_p: 0
+train:
+  epochs: 100
+  batch_size: 2
+  eval_batch_size: 8
+  lr: 3.0e-4
+loss:
+  name: bce_dice
+  bce_weight: 1.0
+  dice_weight: 1.0
+recipe:
+  ema_decay: 0

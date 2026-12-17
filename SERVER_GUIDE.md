@@ -148,6 +148,16 @@ bash scripts/install_third_party.sh crackformer
 bash slurm/submit.sh --models crackformer
 ```
 
+**FlexiCrackNet** (main env; re-implemented from the paper, no official code): a U-Net fused at
+every stage with the frozen EdgeSAM encoder. The EdgeSAM checkpoint (39 MB) must be fetched once on
+the login node; then a GPU test gates the training array:
+
+```bash
+python scripts/download_weights.py --models flexicracknet     # -> $WEIGHTS_CACHE/edgesam/edge_sam.pth
+bash slurm/submit_flexicracknet.sh                            # test, benchmark recipe x seeds 0 1 2, evaluation
+ONLY=both bash slurm/submit_flexicracknet.sh                  # also the paper's recipe (separate table, ~5x cost)
+```
+
 **SCSegamba** (own env; Mamba needs compiled CUDA kernels):
 
 ```bash

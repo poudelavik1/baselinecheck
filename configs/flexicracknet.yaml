@@ -1,0 +1,5 @@
+# FlexiCrackNet (Wan et al. 2025, arXiv:2501.18855) | family: crack-specific | tier2 | main env
+# Everything not set here comes from base.yaml (the shared benchmark protocol).
+# U-Net branch trained from scratch; the EdgeSAM encoder is frozen and needs its checkpoint in
+# $WEIGHTS_CACHE/edgesam/edge_sam.pth (login node: python scripts/download_weights.py --models flexicracknet).
+model: flexicracknet

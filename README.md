@@ -21,6 +21,7 @@ one line there, then `python scripts/make_configs.py`.
 | Transformer | `segformer_b2`, `unet_mitb2` | tier1 |
 | crack-specific | `deepcrack` (Liu et al., 2019) | tier1 |
 | crack-specific | `crackformer` (official code, cloned) | tier2 |
+| crack-specific | `flexicracknet` (FlexiCrackNet, Wan et al. 2025: U-Net + frozen EdgeSAM encoder, IGAM fusion; re-implemented) | tier2 |
 | Mamba | `scsegamba` (official code, own env) | tier2 |
 | Mamba | `mixercseg` (MixerCSeg, CVPR 2026, official code, own env) | tier2 |
 | auto-configured | `nnunet` (nnU-Net v2, 2D, own pipeline, same split) | tier2 |

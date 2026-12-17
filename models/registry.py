@@ -157,6 +157,15 @@ def deepcrack_plus(backbone: str, **options: Any) -> Callable[..., Any]:
     return build
 
 
+def flexicracknet(pretrained: bool, config: dict[str, Any]):
+    """FlexiCrackNet (models/flexicracknet.py): U-Net + frozen EdgeSAM encoder fused by IGAM.
+    `pretrained` loads the EdgeSAM checkpoint; the U-Net branch is trained from scratch, as in the paper.
+    config `model_args`: base, fusion (igam | none), sam_input_scale, checkpoint."""
+    from .flexicracknet import FlexiCrackNet
+
+    return normalized(FlexiCrackNet(pretrained=pretrained, **config.get("model_args", {})))
+
+
 def crackformer(pretrained: bool, config: dict[str, Any]):
     from .crackformer import build_crackformer
 
@@ -205,6 +214,7 @@ register("unet_mitb2", "Transformer", "tier1", smp("Unet", "mit_b2"), "U-Net MiT
 register("unet_mobilenetv2", "CNN", "tier1", smp("Unet", "mobilenet_v2"), "U-Net MobileNetV2")  # lightweight / edge
 # Tier 2 (each isolated; a failure never blocks the others)
 register("crackformer", "crack-specific", "tier2", crackformer, "CrackFormer-II")
+register("flexicracknet", "crack-specific", "tier2", flexicracknet, "FlexiCrackNet")   # added 2026-12-17, main env
 register("scsegamba", "Mamba", "tier2", scsegamba, "SCSegamba", env="scsegamba")
 register("mixercseg", "Mamba", "tier2", mixercseg, "MixerCSeg", env="mixercseg")
 register("nnunet", "auto-configured", "tier2", None, "nnU-Net v2 (2D)", env="nnunet", external=True)
