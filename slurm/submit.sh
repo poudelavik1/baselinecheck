@@ -12,6 +12,8 @@
 #
 # Throttle: MAX_PARALLEL in slurm/env.sh (tasks running at once, the %K of --array).
 # Extra sbatch options: SBATCH_ARGS="--time=24:00:00" bash slurm/submit.sh
+# Two runs per job, one per GPU (accounts limited to one job at a time):
+#   PACK=2 SBATCH_ARGS="--gres=gpu:2 --cpus-per-task=16 --mem=48G" bash slurm/submit.sh --models X --seeds 0 1
 # Extra train.py options: TRAIN_ARGS="--set train.batch_size=8 train.accum_steps=2" bash slurm/submit.sh --models unet_r50
 
 set -euo pipefail
@@ -27,11 +29,13 @@ if [ "$COUNT" -eq 0 ]; then
     echo "Nothing to submit (all selected runs are finished, or the filter matched no model)."
     exit 0
 fi
-echo "Job list: $JOBLIST ($COUNT tasks, at most ${MAX_PARALLEL:-4} at once)"
+PACK="${PACK:-1}"
+TASKS=$(( (COUNT + PACK - 1) / PACK ))          # PACK=n: each array task trains n lines at once
+echo "Job list: $JOBLIST ($COUNT runs in $TASKS tasks, $PACK per task, at most ${MAX_PARALLEL:-4} at once)"
 [ "${DRY_RUN:-0}" = "1" ] && exit 0
 
-export JOBLIST TRAIN_ARGS="${TRAIN_ARGS:-}"     # reach the job through --export=ALL
-JOB_ID=$(sbatch --parsable --partition="$PARTITION" --array="0-$((COUNT - 1))%${MAX_PARALLEL:-4}" \
+export JOBLIST PACK TRAIN_ARGS="${TRAIN_ARGS:-}"     # reach the job through --export=ALL
+JOB_ID=$(sbatch --parsable --partition="$PARTITION" --array="0-$((TASKS - 1))%${MAX_PARALLEL:-4}" \
     --export=ALL ${SBATCH_ARGS:-} slurm/train_array.sbatch)
 JOB_ID="${JOB_ID%%;*}"
 echo "Submitted array job $JOB_ID"
