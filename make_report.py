@@ -33,6 +33,29 @@ ALPHA = 0.05
 PREVIOUS_LABEL = "previous run, not same protocol"
 
 
+
+LOSS_NAMES = {"hairline": "BCE + Tversky + clDice", "bce_dice": "BCE + Dice"}
+
+
+def recipe_label(results: res.Results, model: str) -> str:
+    """What an original-recipe run changed, read from the config.yaml it was trained with."""
+    runs = results.of(model)
+    path = runs[0].path / "config.yaml" if runs else None
+    if path is None or not path.exists():
+        return "original recipe"
+    config = cfg.load_yaml(path)
+    train, recipe, loss = config.get("train", {}), config.get("recipe", {}), config.get("loss", {})
+    parts = [f"{LOSS_NAMES.get(loss.get('name'), loss.get('name', '?'))} loss",
+             f"{config.get('data', {}).get('crop_size', '?')} px, batch {train.get('batch_size', '?')}"
+             + (f" x {train['accum_steps']}" if int(train.get("accum_steps", 1) or 1) > 1 else ""),
+             f"lr {float(train.get('lr', 0)):.0e}, {train.get('epochs', '?')} epochs",
+             "EMA" if float(recipe.get("ema_decay", 0) or 0) > 0 else "no EMA"]
+    if recipe.get("deep_supervision"):
+        parts.append("deep supervision")
+    if recipe.get("tta"):
+        parts.append("TTA")
+    return "original recipe (" + ", ".join(parts) + ")"
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--runs-root", default=None)
@@ -340,7 +363,7 @@ def main() -> int:
         summary = res.summary_table(original, split)
         if not summary.empty:
             table = formatted_summary(summary).drop(columns=["Tier", "Params (M)", "FLOPs (G)", "Time (ms)"])
-            table.insert(1, "Label", "original recipe (own loss / EMA / deep supervision / TTA)")
+            table.insert(1, "Label", [recipe_label(original, model) for model in summary["model"]])
             table.insert(2, "Split", split)
             separate.append(table)
     if separate:

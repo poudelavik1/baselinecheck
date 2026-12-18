@@ -27,7 +27,8 @@ import pandas as pd
 import results as res
 from data import normalized_stem
 
-OWN_TILE = re.compile(r"^.+?_r\d+_c\d+$")   # own drone surveys: <face>_r####_c####
+# own drone surveys: <face>_r####_c#### (split_v3) or <face>_x#####_y##### (Combined 512, pixel offsets)
+OWN_TILE = re.compile(r"^.+?_(r\d+_c\d+|x\d+_y\d+)$", re.IGNORECASE)
 OWN, PUBLIC = "Own surveys", "Public"
 
 
